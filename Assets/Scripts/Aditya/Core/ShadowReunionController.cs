@@ -32,25 +32,55 @@ public class ShadowReunionController : MonoBehaviour
 
     private void Awake()
     {
-        if (stateMachine == null) stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>();
+        EnsureReferences();
+    }
+
+    private void Start()
+    {
+        EnsureReferences();
+    }
+
+    public void EnsureReferences()
+    {
+        if (stateMachine == null)
+        {
+            stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
+        }
 
         if (shadowRoot == null)
         {
-            var shadow = FindAnyObjectByType<ShadowMovementAdapter>();
-            if (shadow != null) shadowRoot = shadow.transform;
+            var shadow = FindAnyObjectByType<ShadowMovementAdapter>(FindObjectsInactive.Include);
+            if (shadow != null)
+            {
+                shadowRoot = shadow.transform;
+            }
+            else
+            {
+                var sObj = GameObject.Find("Shadow") ?? GameObject.Find("AuthoritativeShadow");
+                if (sObj != null) shadowRoot = sObj.transform;
+            }
         }
 
         if (reunionPoint == null)
         {
-            var player = FindAnyObjectByType<PlayerController>();
+            var player = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
             if (player != null)
             {
                 Transform anchor = player.transform.Find("ShadowAnchor");
                 reunionPoint = anchor != null ? anchor : player.transform;
             }
+            else
+            {
+                var pObj = GameObject.Find("Player") ?? GameObject.FindWithTag("Player");
+                if (pObj != null)
+                {
+                    Transform anchor = pObj.transform.Find("ShadowAnchor");
+                    reunionPoint = anchor != null ? anchor : pObj.transform;
+                }
+            }
         }
 
-        if (shadowRoot != null)
+        if (shadowRoot != null && shadowCharacterController == null)
         {
             shadowCharacterController = shadowRoot.GetComponent<CharacterController>();
         }
@@ -58,6 +88,7 @@ public class ShadowReunionController : MonoBehaviour
 
     private void OnEnable()
     {
+        EnsureReferences();
         if (stateMachine != null) stateMachine.OnStateChanged += HandleStateChanged;
     }
 
@@ -71,11 +102,52 @@ public class ShadowReunionController : MonoBehaviour
     {
         isReuniting = newState == PlayerShadowState.Reuniting;
         reunionTimer = 0f;
+
+        if (isReuniting)
+        {
+            EnsureReferences();
+
+            // If shadow is currently climbing a wall, exit the wall immediately
+            if (shadowRoot != null)
+            {
+                var st = shadowRoot.GetComponent<SurfaceTraversal>() ?? shadowRoot.GetComponentInChildren<SurfaceTraversal>(true);
+                if (st != null && st.currentState == SurfaceTraversal.TraversalState.Wall)
+                {
+                    st.ExitWall();
+                }
+
+                if (shadowCharacterController != null)
+                {
+                    shadowCharacterController.enabled = false;
+                }
+            }
+        }
     }
 
     private void LateUpdate()
     {
-        if (!isReuniting || stateMachine == null) return;
+        if (!isReuniting)
+        {
+            if (stateMachine != null && stateMachine.CurrentState == PlayerShadowState.Reuniting)
+            {
+                isReuniting = true;
+                reunionTimer = 0f;
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        if (stateMachine == null)
+        {
+            EnsureReferences();
+            if (stateMachine == null)
+            {
+                Finish();
+                return;
+            }
+        }
 
         if (stateMachine.CurrentState != PlayerShadowState.Reuniting)
         {
@@ -87,8 +159,12 @@ public class ShadowReunionController : MonoBehaviour
 
         if (shadowRoot == null || reunionPoint == null)
         {
-            Finish();
-            return;
+            EnsureReferences();
+            if (shadowRoot == null || reunionPoint == null)
+            {
+                Finish();
+                return;
+            }
         }
 
         Vector3 current = shadowRoot.position;
@@ -98,29 +174,44 @@ public class ShadowReunionController : MonoBehaviour
         Vector3 flatDir = goal - current;
         flatDir.y = 0f;
 
-        SetShadowPose(next, flatDir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(flatDir) : shadowRoot.rotation);
+        Quaternion targetRot = flatDir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(flatDir) : shadowRoot.rotation;
+        shadowRoot.SetPositionAndRotation(next, targetRot);
 
         if (Vector3.Distance(next, goal) <= arrivalDistance || reunionTimer >= maxReunionDuration)
         {
-            SetShadowPose(goal, shadowRoot.rotation);
+            SetShadowPose(goal, reunionPoint.rotation);
             Finish();
         }
     }
 
     private void SetShadowPose(Vector3 position, Quaternion rotation)
     {
-        bool ccWasEnabled = shadowCharacterController != null && shadowCharacterController.enabled;
-        if (ccWasEnabled) shadowCharacterController.enabled = false;
-        shadowRoot.SetPositionAndRotation(position, rotation);
-        if (ccWasEnabled) shadowCharacterController.enabled = true;
+        if (shadowRoot != null)
+        {
+            shadowRoot.SetPositionAndRotation(position, rotation);
+        }
     }
 
     private void Finish()
     {
         isReuniting = false;
-        if (stateMachine.CurrentState == PlayerShadowState.Reuniting)
+        if (shadowRoot != null && reunionPoint != null)
+        {
+            shadowRoot.SetPositionAndRotation(reunionPoint.position, reunionPoint.rotation);
+        }
+        if (shadowCharacterController != null)
+        {
+            shadowCharacterController.enabled = true;
+        }
+        if (stateMachine != null && stateMachine.CurrentState == PlayerShadowState.Reuniting)
         {
             stateMachine.CompleteReunion();
+        }
+        if (shadowRoot != null)
+        {
+            var sma = shadowRoot.GetComponent<ShadowMovementAdapter>();
+            if (sma != null) sma.Deactivate();
+            shadowRoot.gameObject.SetActive(false);
         }
     }
 }

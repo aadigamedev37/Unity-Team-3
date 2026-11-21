@@ -36,7 +36,7 @@ public class PlayerShadowStateMachine : MonoBehaviour
                 return CurrentState == PlayerShadowState.Detached;
 
             case InputAction.Steal:
-                return CurrentState == PlayerShadowState.Detached;
+                return CurrentState == PlayerShadowState.Detached || CurrentState == PlayerShadowState.Attached;
 
             case InputAction.Recover:
                 return CurrentState == PlayerShadowState.Trapped;
@@ -77,6 +77,14 @@ public class PlayerShadowStateMachine : MonoBehaviour
         }
 
         ChangeState(PlayerShadowState.Reuniting);
+        Debug.Log("Shadow Reuniting");
+
+        // Hard failsafe: automatically completes reunion if not completed within 1.2s
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(ReunionTimeoutFailsafe(1.2f));
+        }
+
         if (ShadowManager == null)
         {
             ShadowManager = FindAnyObjectByType<ShadowManager>(FindObjectsInactive.Include);
@@ -86,8 +94,26 @@ public class PlayerShadowStateMachine : MonoBehaviour
             ShadowManager.ExitShadow();
             CompleteReunion();
         }
-        Debug.Log("Shadow Reuniting");
+        else
+        {
+            var reunion = FindAnyObjectByType<ShadowReunionController>(FindObjectsInactive.Include);
+            if (reunion == null || !reunion.isActiveAndEnabled)
+            {
+                // Defensive failsafe: if no reunion controller is present or active, complete reunion immediately so game does not hang
+                CompleteReunion();
+            }
+        }
         return true;
+    }
+
+    private System.Collections.IEnumerator ReunionTimeoutFailsafe(float timeout)
+    {
+        yield return new WaitForSeconds(timeout);
+        if (CurrentState == PlayerShadowState.Reuniting)
+        {
+            Debug.LogWarning("[PlayerShadowStateMachine] Reunion timed out! Forcing CompleteReunion.");
+            CompleteReunion();
+        }
     }
 
     public bool CompleteReunion()
@@ -156,6 +182,14 @@ public class PlayerShadowStateMachine : MonoBehaviour
         {
             ShadowManager.ExitShadow();
             CompleteReunion();
+        }
+        else
+        {
+            var reunion = FindAnyObjectByType<ShadowReunionController>(FindObjectsInactive.Include);
+            if (reunion == null)
+            {
+                CompleteReunion();
+            }
         }
 
         Debug.Log("Recover triggered. Shadow is reuniting.");

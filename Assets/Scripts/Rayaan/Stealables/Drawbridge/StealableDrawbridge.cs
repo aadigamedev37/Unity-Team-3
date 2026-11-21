@@ -17,6 +17,52 @@ public class StealableDrawbridge : StealableBase
     [SerializeField] private Vector3 loweredEuler = Vector3.zero;
     [SerializeField] private float transitionDuration = 0.8f;
 
+    [SerializeField] private bool isLoweringComplete = false;
+
+    /// <summary>
+    /// Evaluates if the drawbridge is fully ready for safe physical crossing:
+    /// Requires valid required references, accepted steal state, completed lowering motion,
+    /// and an enabled non-trigger walkable collider. A missing collider explicitly fails validation.
+    /// </summary>
+    public bool IsBridgeReady
+    {
+        get
+        {
+            // 1. Valid required references (missing references explicitly fail validation)
+            if (bridgeArm == null || walkableCollider == null)
+            {
+                Debug.LogWarning($"[StealableDrawbridge] '{name}' IsBridgeReady failed: Missing required reference (bridgeArm={bridgeArm != null}, walkableCollider={walkableCollider != null}).", this);
+                return false;
+            }
+
+            // 2. Accepted steal state
+            if (!HasBeenStolen || !IsGhost)
+            {
+                return false;
+            }
+
+            // 3. Completed lowering
+            if (transitionCoroutine != null || !isLoweringComplete)
+            {
+                // Check physical orientation against loweredEuler
+                float angleDelta = Quaternion.Angle(bridgeArm.localRotation, Quaternion.Euler(loweredEuler));
+                if (angleDelta > 2f)
+                {
+                    return false;
+                }
+            }
+
+            // 4. Correct walkable collision (must be enabled and non-trigger)
+            if (!walkableCollider.enabled || walkableCollider.isTrigger)
+            {
+                Debug.LogWarning($"[StealableDrawbridge] '{name}' IsBridgeReady failed: Walkable collider is disabled or isTrigger.", this);
+                return false;
+            }
+
+            return true;
+        }
+    }
+
     private Coroutine transitionCoroutine;
 
     private void Awake()
@@ -69,6 +115,8 @@ public class StealableDrawbridge : StealableBase
 
     private void SetImmediateState(bool isLowered)
     {
+        isLoweringComplete = isLowered;
+
         if (blockingCollider != null)
         {
             blockingCollider.enabled = !isLowered;
@@ -88,10 +136,12 @@ public class StealableDrawbridge : StealableBase
         {
             bridgeArm.localEulerAngles = isLowered ? loweredEuler : raisedEuler;
         }
+        Physics.SyncTransforms();
     }
 
     private IEnumerator AnimateTransition(bool toLowered)
     {
+        isLoweringComplete = false;
         Vector3 startEuler = bridgeArm != null ? bridgeArm.localEulerAngles : (toLowered ? raisedEuler : loweredEuler);
         Vector3 targetEuler = toLowered ? loweredEuler : raisedEuler;
 

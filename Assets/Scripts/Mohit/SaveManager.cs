@@ -28,7 +28,7 @@ namespace Mohit.MetaSystems
             set => _instance = value;
         }
 
-        public const int TotalLevels = 15;
+        public const int TotalLevels = 10;
 
         public event Action OnGameCompleted;
 
@@ -37,7 +37,7 @@ namespace Mohit.MetaSystems
             get
             {
                 EnsureDataLoaded();
-                return _data.completedLevels.Contains(TotalLevels);
+                return _data != null && _data.completedLevels != null && _data.completedLevels.Contains(TotalLevels);
             }
         }
 
@@ -216,11 +216,14 @@ namespace Mohit.MetaSystems
         {
             EnsureDataLoaded();
             int highest = 1;
-            foreach (int lvl in _data.unlockedLevels)
+            if (_data != null && _data.unlockedLevels != null)
             {
-                if (lvl > highest) highest = lvl;
+                foreach (int lvl in _data.unlockedLevels)
+                {
+                    if (lvl > highest && lvl <= TotalLevels) highest = lvl;
+                }
             }
-            return highest;
+            return Mathf.Clamp(highest, 1, TotalLevels);
         }
 
         // For testing/debug only — resets all progress

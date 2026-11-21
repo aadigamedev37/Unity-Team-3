@@ -25,6 +25,19 @@ public class RestartSystem : MonoBehaviour
 
         isRestarting = true;
 
+        // Invalidate any in-flight transitions on the persistent fader runner
+        var runner = FindAnyObjectByType<CinematicTransitionRunner>();
+        if (runner != null)
+        {
+            runner.CancelTransition();
+        }
+
+        // Reset singleton session states
+        if (StealMan.Core.GameManager.Instance != null)
+        {
+            StealMan.Core.GameManager.Instance.ResetSessionState();
+        }
+
         if (levelManager == null)
         {
             levelManager = FindAnyObjectByType<LevelManager>();

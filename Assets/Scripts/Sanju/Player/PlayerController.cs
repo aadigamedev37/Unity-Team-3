@@ -23,6 +23,8 @@ public class PlayerController : MonoBehaviour, IPlayerAgent, IPlayerController
     private CharacterController characterController; //reference to the CharacterController
     private Vector3 verticalVelocity; //stores the player's vertical falling velocity
     private bool isFrozen; //checks whether the player is currently frozen
+    private Vector3 initialSpawnPosition;
+    private Quaternion initialSpawnRotation;
 
     private void Awake()
     {
@@ -32,13 +34,43 @@ public class PlayerController : MonoBehaviour, IPlayerAgent, IPlayerController
         if (characterController == null)
             characterController = GetComponent<CharacterController>();
 
-        if (characterController == null)
-            characterController = GetComponent<CharacterController>();
-
         if (movementReference == null)
         {
             var mainCam = Camera.main;
             movementReference = mainCam != null ? mainCam.transform : transform;
+        }
+    }
+
+    private void Start()
+    {
+        initialSpawnPosition = transform.position;
+        initialSpawnRotation = transform.rotation;
+        verticalVelocity = Vector3.zero;
+
+        if (characterController == null)
+            characterController = GetComponent<CharacterController>();
+
+        if (characterController != null && characterController.enabled)
+        {
+            // Initial downward nudge to immediately latch to floor geometry
+            characterController.Move(Vector3.down * 0.05f);
+        }
+    }
+
+    private void Update()
+    {
+        // Out-of-bounds safety net: if player falls into a pit or void, restart level
+        if (transform.position.y < -10f)
+        {
+            var restart = FindAnyObjectByType<RestartSystem>();
+            if (restart != null)
+            {
+                restart.RestartCurrentLevel();
+            }
+            else
+            {
+                ResetToSpawn(initialSpawnPosition, initialSpawnRotation);
+            }
         }
     }
 

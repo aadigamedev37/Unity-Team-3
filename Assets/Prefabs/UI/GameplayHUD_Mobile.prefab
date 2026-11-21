@@ -17,7 +17,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2211617880881338532
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1362,6 +1362,15 @@ MonoBehaviour:
   stealLabel: STEAL
   recoverLabel: RECOVER
   reunitingLabel: REUNITING
+  buttonIcon: {fileID: 0}
+  detachIcon: {fileID: 0}
+  recallIcon: {fileID: 0}
+  stealIcon: {fileID: 0}
+  recoverIcon: {fileID: 0}
+  showIconsOnly: 0
+  enablePulsing: 0
+  pulseFrequency: 4.5
+  pulseScale: 0.08
 --- !u!1 &1517936520568072093
 GameObject:
   m_ObjectHideFlags: 0

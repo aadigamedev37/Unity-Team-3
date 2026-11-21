@@ -90,15 +90,15 @@ public class L02_SandboxTutorial : MonoBehaviour
     {
         ApplyLevelRestrictions();
 
-        // Lock exit until tutorial requirements are fulfilled
+        // L02 unforced sandbox: Exit is NOT locked per release specification
         if (exitTrigger != null)
         {
-            exitTrigger.IsLocked = true;
+            exitTrigger.IsLocked = false;
         }
 
         if (exitLight != null)
         {
-            exitLight.color = new Color(1f, 0.2f, 0.2f); // Red = Locked
+            exitLight.color = new Color(0.2f, 0.8f, 1f); // Cyan = Open
         }
 
         SetStep(Step.DetachPrompt);

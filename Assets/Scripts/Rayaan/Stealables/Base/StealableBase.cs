@@ -18,6 +18,9 @@ public abstract class StealableBase : MonoBehaviour
     public bool IsGhost => currentState == StealableState.Ghost;
     public bool IsFrozen => currentState == StealableState.Frozen;
 
+    [field: SerializeField]
+    public bool HasBeenStolen { get; protected set; } = false;
+
     /// <summary>
     /// Returns true when this object can currently be stolen.
     /// </summary>
@@ -34,6 +37,7 @@ public abstract class StealableBase : MonoBehaviour
         if (!CanSteal())
             return;
 
+        HasBeenStolen = true;
         SetState(GetStateAfterSteal());
     }
 

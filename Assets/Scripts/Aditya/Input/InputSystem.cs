@@ -288,25 +288,52 @@ public class InputSystem : MonoBehaviour
     private void HandleKeyboardActions()
     {
 #if UNITY_EDITOR || UNITY_STANDALONE
-        // Action hotkey: E or Q handles Detach, Steal, Recall
-        bool actionPressed = false;
+        // Action hotkeys:
+        // E handles Contextual Action (Steal when near stealable target, else Detach/Recall)
+        // Q dedicated Detach / Recall hotkey
+        bool ePressed = false;
+        bool qPressed = false;
         if (UnityEngine.InputSystem.Keyboard.current != null)
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            actionPressed = kb.eKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame;
+            ePressed = kb.eKey.wasPressedThisFrame;
+            qPressed = kb.qKey.wasPressedThisFrame;
         }
-        if (!actionPressed)
+        if (!ePressed && !qPressed)
         {
             try
             {
-                actionPressed = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Q);
+                ePressed = Input.GetKeyDown(KeyCode.E);
+                qPressed = Input.GetKeyDown(KeyCode.Q);
             }
             catch { }
         }
 
-        if (actionPressed)
+        if (ePressed)
         {
             TriggerContextualAction();
+        }
+        else if (qPressed)
+        {
+            if (stateMachine != null)
+            {
+                if (stateMachine.CurrentState == PlayerShadowState.Attached)
+                {
+                    TriggerDetach();
+                }
+                else if (stateMachine.CurrentState == PlayerShadowState.Detached)
+                {
+                    TriggerRecall();
+                }
+                else if (stateMachine.CurrentState == PlayerShadowState.Trapped)
+                {
+                    TriggerRecover();
+                }
+            }
+            else
+            {
+                TriggerContextualAction();
+            }
         }
 
         // Jump hotkey: Space Bar (Triggers Jump for active character)
@@ -448,7 +475,14 @@ public class InputSystem : MonoBehaviour
             switch (stateMachine.CurrentState)
             {
                 case PlayerShadowState.Attached:
-                    TriggerDetach();
+                    if (actionButton != null && actionButton.IsStealTargetInRange)
+                    {
+                        TriggerSteal();
+                    }
+                    else
+                    {
+                        TriggerDetach();
+                    }
                     break;
                 case PlayerShadowState.Detached:
                     if (actionButton != null && actionButton.IsStealTargetInRange)
@@ -508,6 +542,11 @@ public class InputSystem : MonoBehaviour
                 break;
 
             case InputAction.Steal:
+                var interactor = FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
+                if (interactor != null && interactor.HasTarget)
+                {
+                    interactor.ExecuteSteal();
+                }
                 actionSuccessful = stateMachine.Steal();
                 break;
 
@@ -551,7 +590,7 @@ public class InputSystem : MonoBehaviour
     public void TriggerSteal()
     {
         var interactor = FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
-        if (interactor != null && interactor.HasTarget)
+        if (interactor != null)
         {
             interactor.ExecuteSteal();
         }

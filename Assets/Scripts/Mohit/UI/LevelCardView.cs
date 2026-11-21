@@ -26,13 +26,26 @@ namespace Mohit.MetaSystems
                 borderFill.color = unlocked ? new Color(0.047f, 0.039f, 0.071f, 1f)
                                             : new Color(0.047f, 0.039f, 0.071f, 0.6f);
 
-            for (int i = 0; i < starImages.Length; i++)
+            if (starImages != null)
             {
-                starImages[i].gameObject.SetActive(unlocked);
-                starImages[i].color = (cleared && i < stars) ? UIColors.Gold : UIColors.CrimsonDeep;
+                for (int i = 0; i < starImages.Length; i++)
+                {
+                    if (starImages[i] != null)
+                    {
+                        // Spec: Hide star UI unless a defined scoring rule and stored results are implemented; no fabricated ratings
+                        starImages[i].gameObject.SetActive(stars > 0);
+                        if (stars > 0)
+                        {
+                            starImages[i].color = (cleared && i < stars) ? UIColors.Gold : UIColors.CrimsonDeep;
+                        }
+                    }
+                }
             }
 
-            bestTimeText.text = (cleared && bestTime > 0f && bestTime < 9999f) ? bestTime.ToString("F2") + " s" : "";
+            if (bestTimeText != null)
+            {
+                bestTimeText.text = (cleared && bestTime > 0f && bestTime < 9999f) ? bestTime.ToString("F2") + " s" : "";
+            }
         }
     }
 }

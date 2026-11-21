@@ -144,7 +144,7 @@ public class LevelManager : MonoBehaviour
         }
 #endif
 
-        for (int i = 1; i <= 15; i++)
+        for (int i = 1; i <= Mohit.MetaSystems.SaveManager.TotalLevels; i++)
         {
             if (GetLevelById(i) == null)
             {

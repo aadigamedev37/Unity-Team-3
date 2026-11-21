@@ -35,7 +35,7 @@ public class RecoverHandler : MonoBehaviour
     {
         if (stateMachine == null)
         {
-            stateMachine = GetComponent<PlayerShadowStateMachine>();
+            stateMachine = GetComponent<PlayerShadowStateMachine>() ?? FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
         }
     }
 

@@ -11,32 +11,77 @@ public class StealableDoor : StealableBase
 
     private Color originalColor;
     private bool hasOriginalColor = false;
+    private int colorPropId = -1;
 
     private void Awake()
     {
+        ResolveReferences();
+        CacheOriginalColor();
+        ApplyCurrentState();
+    }
+
+    private void OnValidate()
+    {
+        ResolveReferences();
+    }
+
+    private void ResolveReferences()
+    {
         if (doorCollider == null)
         {
-            doorCollider = GetComponent<Collider>();
+            // Look for non-trigger collider on self first, then in children
+            foreach (var col in GetComponents<Collider>())
+            {
+                if (!col.isTrigger)
+                {
+                    doorCollider = col;
+                    break;
+                }
+            }
+
+            if (doorCollider == null)
+            {
+                foreach (var col in GetComponentsInChildren<Collider>(true))
+                {
+                    if (!col.isTrigger)
+                    {
+                        doorCollider = col;
+                        break;
+                    }
+                }
+            }
         }
 
         if (doorRenderer == null)
         {
-            doorRenderer = GetComponent<MeshRenderer>();
+            doorRenderer = GetComponent<MeshRenderer>() ?? GetComponentInChildren<MeshRenderer>(true);
         }
+    }
 
+    private void CacheOriginalColor()
+    {
         if (doorRenderer != null && doorRenderer.material != null)
         {
-            originalColor = doorRenderer.material.color;
-            hasOriginalColor = true;
-        }
+            var mat = doorRenderer.material;
+            if (mat.HasProperty("_BaseColor"))
+            {
+                colorPropId = Shader.PropertyToID("_BaseColor");
+            }
+            else if (mat.HasProperty("_Color"))
+            {
+                colorPropId = Shader.PropertyToID("_Color");
+            }
+            else if (mat.HasProperty("SelectionColor"))
+            {
+                colorPropId = Shader.PropertyToID("SelectionColor");
+            }
 
-        if (doorCollider == null)
-        {
-            Debug.LogError("StealableDoor: Physical Door Collider is NOT assigned!", this);
-            return;
+            if (colorPropId != -1)
+            {
+                originalColor = mat.GetColor(colorPropId);
+                hasOriginalColor = true;
+            }
         }
-
-        ApplyCurrentState();
     }
 
     protected override StealableState GetStateAfterSteal()
@@ -47,14 +92,30 @@ public class StealableDoor : StealableBase
     protected override void OnStateChanged(StealableState newState)
     {
         ApplyCurrentState();
-        Debug.Log("Door State Changed To: " + newState);
+        Debug.Log($"[StealableDoor] '{gameObject.name}' State Changed To: {newState}");
     }
 
     private void ApplyCurrentState()
     {
+        if (doorCollider == null)
+        {
+            ResolveReferences();
+        }
+
+        // Toggle primary blocking collider
         if (doorCollider != null)
         {
             doorCollider.enabled = !IsGhost;
+        }
+
+        // Also ensure all other non-trigger colliders in hierarchy match ghost state
+        var allCols = GetComponentsInChildren<Collider>(true);
+        foreach (var col in allCols)
+        {
+            if (!col.isTrigger)
+            {
+                col.enabled = !IsGhost;
+            }
         }
 
         if (doorRenderer != null)
@@ -64,9 +125,9 @@ public class StealableDoor : StealableBase
                 ? UnityEngine.Rendering.ShadowCastingMode.Off 
                 : UnityEngine.Rendering.ShadowCastingMode.On;
 
-            if (doorRenderer.material != null && hasOriginalColor)
+            if (hasOriginalColor && colorPropId != -1 && doorRenderer.material != null)
             {
-                doorRenderer.material.color = IsGhost ? ghostColor : originalColor;
+                doorRenderer.material.SetColor(colorPropId, IsGhost ? ghostColor : originalColor);
             }
         }
     }

@@ -37,13 +37,13 @@ public class FeedbackHooks : MonoBehaviour
     private void Awake()
     {
         if (stateMachine == null)
-            stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>();
+            stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
 
         if (inputSystem == null)
-            inputSystem = FindAnyObjectByType<InputSystem>();
+            inputSystem = FindAnyObjectByType<InputSystem>(FindObjectsInactive.Include);
 
         if (stealInteractor == null)
-            stealInteractor = FindAnyObjectByType<StealInteractor>();
+            stealInteractor = FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
 
         if (audioSource == null)
             audioSource = GetComponent<AudioSource>();

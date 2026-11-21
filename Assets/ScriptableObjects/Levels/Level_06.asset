@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelConfig
   levelId: 6
   displayName: Level 06: Double Lock
-  sceneName: L06_Blockout
+  sceneName: L06_Integration

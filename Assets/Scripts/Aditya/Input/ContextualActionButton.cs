@@ -154,8 +154,16 @@ public class ContextualActionButton : MonoBehaviour
         switch (state)
         {
             case PlayerShadowState.Attached:
-                CurrentAction = InputAction.Detach;
-                labelText = detachLabel;
+                if (isStealTargetInRange)
+                {
+                    CurrentAction = InputAction.Steal;
+                    labelText = stealLabel;
+                }
+                else
+                {
+                    CurrentAction = InputAction.Detach;
+                    labelText = detachLabel;
+                }
                 interactable = true;
                 break;
 

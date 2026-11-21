@@ -26,9 +26,17 @@ namespace Mohit.MetaSystems
             }
         }
 
-        // Hook this to your "Play" button
+        // Hook this to your "Play" / "Continue" button
         public void OnPlayPressed()
         {
+            if (SaveManager.Instance != null && SaveManager.Instance.IsGameCompleted)
+            {
+                // After campaign completion, open level select for replay choices, never L11
+                Debug.Log("MainMenuManager: Campaign completed — opening Level Select for replay choices.");
+                OnLevelSelectPressed();
+                return;
+            }
+
             int highestUnlocked = SaveManager.Instance != null ? SaveManager.Instance.GetHighestUnlockedLevel() : 1;
             RunWithFade(() => LoadLevel(highestUnlocked));
         }

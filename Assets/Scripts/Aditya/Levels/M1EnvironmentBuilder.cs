@@ -5,7 +5,6 @@ using UnityEngine.Rendering.Universal;
 #if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.SceneManagement;
-#endif
 
 /// <summary>
 /// Technical Artist environment builder for Milestone 1: Critical Technical Proof.
@@ -546,3 +545,4 @@ public static class M1EnvironmentBuilder
         return light;
     }
 }
+#endif

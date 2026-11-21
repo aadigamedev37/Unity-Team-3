@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelConfig
   levelId: 4
   displayName: Level 04: The Vent
-  sceneName: L04_Blockout
+  sceneName: L04_Integration
