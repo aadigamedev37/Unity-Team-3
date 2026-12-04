@@ -205,6 +205,21 @@ public class InputSystem : MonoBehaviour
                     }
                 }
             }
+            if (shadowController == null)
+            {
+                var prefab = Resources.Load<GameObject>("AuthoritativeShadow");
+                if (prefab != null)
+                {
+                    var spawned = Instantiate(prefab);
+                    spawned.name = "AuthoritativeShadow";
+                    var smaSpawned = spawned.GetComponent<ShadowMovementAdapter>();
+                    if (smaSpawned != null)
+                    {
+                        shadowController = smaSpawned;
+                        shadowControllerTarget = smaSpawned;
+                    }
+                }
+            }
         }
     }
 
@@ -242,18 +257,32 @@ public class InputSystem : MonoBehaviour
         SendMovementInput();
     }
 
+    public void RegisterVirtualJoystick(VirtualJoystick joystick)
+    {
+        virtualJoystick = joystick;
+    }
+
     // ----------------------------------
     // MOVEMENT INPUT
     // ----------------------------------
 
     private void ReadMovementInput()
     {
+        if (virtualJoystick == null || !virtualJoystick.isActiveAndEnabled)
+        {
+            var activeJoysticks = FindObjectsByType<VirtualJoystick>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            if (activeJoysticks != null && activeJoysticks.Length > 0)
+            {
+                virtualJoystick = activeJoysticks[0];
+            }
+        }
+
         Vector2 input = Vector2.zero;
         if (inputOverride.HasValue)
         {
             input = inputOverride.Value;
         }
-        else if (virtualJoystick != null && virtualJoystick.Direction != Vector2.zero)
+        else if (virtualJoystick != null && virtualJoystick.isActiveAndEnabled && virtualJoystick.Direction != Vector2.zero)
         {
             input = virtualJoystick.Direction;
         }
@@ -311,7 +340,14 @@ public class InputSystem : MonoBehaviour
 
         if (ePressed)
         {
-            TriggerContextualAction();
+            if (stateMachine != null && stateMachine.CurrentState == PlayerShadowState.Detached)
+            {
+                TriggerSteal();
+            }
+            else
+            {
+                TriggerContextualAction();
+            }
         }
         else if (qPressed)
         {
@@ -465,34 +501,15 @@ public class InputSystem : MonoBehaviour
             stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
         }
 
-        var actionButton = FindAnyObjectByType<ContextualActionButton>(FindObjectsInactive.Include);
-        if (actionButton != null && actionButton.gameObject.activeInHierarchy)
-        {
-            actionButton.TriggerCurrentAction();
-        }
-        else if (stateMachine != null)
+        if (stateMachine != null)
         {
             switch (stateMachine.CurrentState)
             {
                 case PlayerShadowState.Attached:
-                    if (actionButton != null && actionButton.IsStealTargetInRange)
-                    {
-                        TriggerSteal();
-                    }
-                    else
-                    {
-                        TriggerDetach();
-                    }
+                    TriggerDetach();
                     break;
                 case PlayerShadowState.Detached:
-                    if (actionButton != null && actionButton.IsStealTargetInRange)
-                    {
-                        TriggerSteal();
-                    }
-                    else
-                    {
-                        TriggerRecall();
-                    }
+                    TriggerSteal();
                     break;
                 case PlayerShadowState.Trapped:
                     TriggerRecover();
@@ -542,10 +559,14 @@ public class InputSystem : MonoBehaviour
                 break;
 
             case InputAction.Steal:
-                var interactor = FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
-                if (interactor != null && interactor.HasTarget)
+                var interactor = StealInteractor.Instance ?? FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
+                if (interactor != null)
                 {
-                    interactor.ExecuteSteal();
+                    interactor.ExecuteStealOrRestore();
+                }
+                else if (StealMan.UI.CombatHUD.Instance != null)
+                {
+                    StealMan.UI.CombatHUD.Instance.ExecuteStealOrRestore();
                 }
                 actionSuccessful = stateMachine.Steal();
                 break;
@@ -589,10 +610,21 @@ public class InputSystem : MonoBehaviour
 
     public void TriggerSteal()
     {
-        var interactor = FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
+        if (stateMachine == null) stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
+        if (stateMachine != null && stateMachine.CurrentState != PlayerShadowState.Detached)
+        {
+            Debug.LogWarning("InputSystem: Cannot steal in Human form. Detach to Shadow first.");
+            return;
+        }
+
+        var interactor = StealInteractor.Instance ?? FindAnyObjectByType<StealInteractor>(FindObjectsInactive.Include);
         if (interactor != null)
         {
-            interactor.ExecuteSteal();
+            interactor.ExecuteStealOrRestore();
+        }
+        else if (StealMan.UI.CombatHUD.Instance != null)
+        {
+            StealMan.UI.CombatHUD.Instance.ExecuteStealOrRestore();
         }
         TriggerAction(InputAction.Steal);
     }
@@ -615,6 +647,10 @@ public class InputSystem : MonoBehaviour
         {
             case PlayerShadowState.Attached:
                 activeTarget = InputTarget.Player;
+                if (playerController == null)
+                {
+                    playerController = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
+                }
                 if (playerController != null)
                 {
                     playerController.Unfreeze();
@@ -622,6 +658,20 @@ public class InputSystem : MonoBehaviour
                 if (shadowController != null)
                 {
                     shadowController.Deactivate();
+                }
+                // Bulletproof restoration of Time.timeScale and normal locomotion speed on returning to human body
+                if (!Input.GetKey(KeyCode.F))
+                {
+                    if (StealMan.Combat.FocusAbilityController.Instance != null)
+                    {
+                        StealMan.Combat.FocusAbilityController.Instance.SetFocusActive(false);
+                        StealMan.Combat.FocusAbilityController.Instance.ForceRestoreTimeScale();
+                    }
+                    else
+                    {
+                        Time.timeScale = 1.0f;
+                        Time.fixedDeltaTime = 0.02f;
+                    }
                 }
                 break;
 

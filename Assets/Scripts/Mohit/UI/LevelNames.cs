@@ -4,9 +4,9 @@ namespace Mohit.MetaSystems
     {
         public static readonly string[] All =
         {
-            "The Corridor", "The Sandbox", "The Ghost Gate", "The Vent", "The Spotlight",
-            "Double Lock", "Long Detour", "Pulsing Corridor", "Split Decision", "The Gauntlet",
-            "Trap Light Introduction", "The Moving Platform", "Light Switch", "Tight Corridors", "Final Escape"
+            "Vault Entry", "Containment Pit", "Ghost Gate", "Gantry Ambush", "Sweep Protocol",
+            "Twin Vault", "Grid Blackout", "Laser Conduit", "Convergence Hall", "Vault Breakout",
+            "The Snare", "The Conveyor", "The Breaker", "Razor Ribbon", "Protocol Zero"
         };
 
         public static string Get(int levelId) =>

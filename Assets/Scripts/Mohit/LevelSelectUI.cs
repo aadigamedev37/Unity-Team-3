@@ -24,6 +24,65 @@ namespace Mohit.MetaSystems
             }
 
             PopulateLevelButtons();
+            BuildOperativeRecordBanner();
+        }
+
+        private void BuildOperativeRecordBanner()
+        {
+            if (SaveManager.Instance == null) return;
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null)
+            {
+                var allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < allCanvases.Length; i++)
+                {
+                    if (allCanvases[i] != null && allCanvases[i].gameObject.scene == gameObject.scene)
+                    {
+                        canvas = allCanvases[i];
+                        break;
+                    }
+                }
+            }
+            if (canvas == null) return;
+            if (canvas.transform.Find("OperativeRecordBanner") != null) return;
+
+            int intel = SaveManager.Instance.GetTotalIntelCollected();
+            int challenges = SaveManager.Instance.GetTotalChallengesCompleted();
+            int unlockedTechs = 0;
+            if (SaveManager.Instance.HasTechnique(OperativeTechnique.TriggerFinger)) unlockedTechs++;
+            if (SaveManager.Instance.HasTechnique(OperativeTechnique.SpectralEndurance)) unlockedTechs++;
+            if (SaveManager.Instance.HasTechnique(OperativeTechnique.SilentSpecialist)) unlockedTechs++;
+            if (SaveManager.Instance.HasTechnique(OperativeTechnique.BlackSiteArsenal)) unlockedTechs++;
+
+            var bannerObj = new GameObject("OperativeRecordBanner", typeof(RectTransform));
+            bannerObj.transform.SetParent(canvas.transform, false);
+            bannerObj.transform.SetAsLastSibling();
+            var bRt = (RectTransform)bannerObj.transform;
+            bRt.anchorMin = bRt.anchorMax = bRt.pivot = new Vector2(1f, 1f);
+            bRt.anchoredPosition = new Vector2(-42f, -38f);
+            bRt.sizeDelta = new Vector2(680f, 44f);
+
+            var bg = bannerObj.AddComponent<UnityEngine.UI.Image>();
+            bg.color = new Color(0.08f, 0.12f, 0.18f, 0.92f);
+            bg.raycastTarget = false;
+
+            var txtObj = new GameObject("Text", typeof(RectTransform));
+            txtObj.transform.SetParent(bannerObj.transform, false);
+            var tRt = (RectTransform)txtObj.transform;
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = new Vector2(14f, 0f);
+            tRt.offsetMax = new Vector2(-14f, 0f);
+
+            var txt = txtObj.AddComponent<TMPro.TextMeshProUGUI>();
+            var sampleTxt = canvas.GetComponentInChildren<TMPro.TMP_Text>(true);
+            if (sampleTxt != null && sampleTxt.font != null) txt.font = sampleTxt.font;
+            txt.alignment = TMPro.TextAlignmentOptions.Right;
+            txt.fontSize = 18f;
+            txt.fontStyle = TMPro.FontStyles.Bold;
+            txt.color = new Color(0.92f, 0.96f, 1f, 1f);
+            txt.raycastTarget = false;
+            txt.text = $"INTEL <color=#FFD24A>{intel}/10</color>  |  CHALLENGES <color=#00FFA3>{challenges}/40</color>  |  TECHNIQUES <color=#00F0FF>{unlockedTechs}/4</color>";
         }
 
         private void OnEnable()
@@ -61,9 +120,12 @@ namespace Mohit.MetaSystems
 
             bool isUnlocked = SaveManager.Instance != null && SaveManager.Instance.IsLevelUnlocked(levelNumber);
             bool isCompleted = SaveManager.Instance != null && SaveManager.Instance.IsLevelCompleted(levelNumber);
+            LevelRecord rec = SaveManager.Instance != null ? SaveManager.Instance.GetLevelRecord(levelNumber) : null;
+            int stars = rec != null ? rec.stars : 0;
+            float bestTime = rec != null ? rec.bestTimeSec : 0f;
 
             if (view != null)
-                view.Bind(levelNumber, isUnlocked, isCompleted, 0, 0f);   // stars and time arrive in step 5
+                view.Bind(levelNumber, isUnlocked, isCompleted, stars, bestTime);
 
             button.interactable = isUnlocked;
 
@@ -77,6 +139,7 @@ namespace Mohit.MetaSystems
         // MOH-012: Connect LevelSelectUI to GameManager and LevelManager.LoadLevel API
         private void OnLevelButtonPressed(int levelNumber)
         {
+            StealMan.Audio.EspionageAudio.PlayUIClick();
             if (SaveManager.Instance != null && !SaveManager.Instance.IsLevelUnlocked(levelNumber))
             {
                 Debug.LogWarning($"LevelSelectUI: Level {levelNumber} is locked.");

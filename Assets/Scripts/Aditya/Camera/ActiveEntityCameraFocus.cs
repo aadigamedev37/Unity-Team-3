@@ -42,10 +42,10 @@ public class ActiveEntityCameraFocus : MonoBehaviour
     [SerializeField] private float followSmoothTime = 0.15f;
 
     [Tooltip("Positional smoothing while transitioning to a newly controlled entity.")]
-    [SerializeField] private float transitionSmoothTime = 0.4f;
+    [SerializeField] private float transitionSmoothTime = 0.35f;
 
     [Tooltip("How long the softer transition smoothing is applied after a target switch.")]
-    [SerializeField] private float transitionDuration = 0.8f;
+    [SerializeField] private float transitionDuration = 0.35f;
 
     [SerializeField] private float maxFocusSpeed = 60f;
 
@@ -57,6 +57,14 @@ public class ActiveEntityCameraFocus : MonoBehaviour
     [Tooltip("Downward camera pitch angle in degrees (e.g. 12-14 degrees for a natural behind-the-player view).")]
     [SerializeField] private float cameraPitch = 12f;
 
+    private bool combatAim;
+    private float combatYaw;
+    private float combatPitch;
+    private float currentDampedYaw;
+    private float currentDampedPitch;
+    private float yawDampVelocity;
+    private float pitchDampVelocity;
+    [SerializeField] private float cameraWeightSmoothTime = 0.045f;
     private float rotationVelocity;
     private Vector3 focusVelocity;
     private Vector3 lookAheadOffset;
@@ -69,9 +77,28 @@ public class ActiveEntityCameraFocus : MonoBehaviour
     public Transform CurrentTarget => CurrentFocus == InputTarget.Shadow ? shadowRoot : playerRoot;
     public bool IsTransitioning => transitionTimer > 0f;
 
+    public static ActiveEntityCameraFocus Instance { get; private set; }
+
+    private Vector3 recoilImpulse;
+    private Vector3 recoilVelocity;
+
+    // Interactive Cinematic Extraction Orbit
+    private bool isCinematicOrbit = false;
+    private Transform orbitCenter;
+    private float orbitSpeed = 18f;
+    private float orbitDistance = 2.1f;
+    private float orbitHeight = 1.35f;
+    private float currentOrbitAngle = 0f;
+    private Vector3 orbitVelocity;
+
     private void Awake()
     {
+        Instance = this;
         ResolveTargets();
+        currentDampedYaw = transform.eulerAngles.y;
+        combatYaw = currentDampedYaw;
+        currentDampedPitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x);
+        combatPitch = currentDampedPitch;
     }
 
     private void ResolveTargets()
@@ -212,8 +239,15 @@ public class ActiveEntityCameraFocus : MonoBehaviour
         Transform target = CurrentTarget;
         if (target == null) return;
 
-        float dt = Time.deltaTime;
+        float dt = Time.unscaledDeltaTime;
         if (dt <= 0f) return;
+
+        // Interactive Cinematic Orbit Mode
+        if (isCinematicOrbit && orbitCenter != null)
+        {
+            UpdateCinematicOrbit(dt);
+            return;
+        }
 
         // Estimate horizontal velocity of the target root for movement look-ahead.
         Vector3 desiredLookAhead = Vector3.zero;
@@ -243,13 +277,73 @@ public class ActiveEntityCameraFocus : MonoBehaviour
 
         transform.position = Vector3.SmoothDamp(transform.position, desired, ref focusVelocity, smoothTime, maxFocusSpeed, dt);
 
-        if (followTargetRotation && target != null)
+        // Apply and damp camera recoil impulse
+        if (recoilImpulse.sqrMagnitude > 0.0001f)
+        {
+            transform.position += recoilImpulse;
+            recoilImpulse = Vector3.SmoothDamp(recoilImpulse, Vector3.zero, ref recoilVelocity, 0.09f, 30f, dt);
+        }
+
+        // Editor mouse-drag look (disabled when active touch controls are used)
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (Input.touchCount == 0 && Input.GetMouseButton(1))
+        {
+            Vector2 mouseDelta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 14f;
+            AddLookInput(mouseDelta);
+        }
+#endif
+
+        if (combatAim)
+        {
+            currentDampedYaw = Mathf.SmoothDampAngle(currentDampedYaw, combatYaw, ref yawDampVelocity, cameraWeightSmoothTime, 1000f, dt);
+            currentDampedPitch = Mathf.SmoothDamp(currentDampedPitch, combatPitch, ref pitchDampVelocity, cameraWeightSmoothTime, 1000f, dt);
+            transform.rotation = Quaternion.Euler(currentDampedPitch, currentDampedYaw, 0f);
+        }
+        else if (followTargetRotation && target != null)
         {
             float targetYaw = target.eulerAngles.y;
             float currentYaw = transform.eulerAngles.y;
             float smoothYaw = Mathf.SmoothDampAngle(currentYaw, targetYaw, ref rotationVelocity, rotationSmoothTime, 360f, dt);
             transform.rotation = Quaternion.Euler(cameraPitch, smoothYaw, 0f);
         }
+    }
+
+    /// <summary>
+    /// Multi-touch safe look input from TouchLookPad or dragging Fire button with subtle cinematic Rockstar damping.
+    /// </summary>
+    public void AddLookInput(Vector2 delta)
+    {
+        if (delta.sqrMagnitude < 0.0001f) return;
+        if (!combatAim)
+        {
+            combatAim = true;
+            combatYaw = transform.eulerAngles.y;
+            currentDampedYaw = combatYaw;
+            combatPitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x);
+            currentDampedPitch = combatPitch;
+        }
+        float sens = Mohit.MetaSystems.SettingsManager.Instance != null ? Mohit.MetaSystems.SettingsManager.Instance.CameraSensitivity : 1.0f;
+        float aimSens = Mohit.MetaSystems.SettingsManager.Instance != null ? Mohit.MetaSystems.SettingsManager.Instance.AimSensitivity : 0.8f;
+        bool invertY = Mohit.MetaSystems.SettingsManager.Instance != null && Mohit.MetaSystems.SettingsManager.Instance.InvertY;
+        float effectiveSens = (combatAim) ? (sens * aimSens) : sens;
+
+        float refHeight = Screen.height > 0 ? (float)Screen.height : 1080f;
+        float normFactor = 1080f / refHeight;
+
+        combatYaw += delta.x * (0.14f * effectiveSens * normFactor);
+        float pitchDelta = delta.y * (0.12f * effectiveSens * normFactor);
+        combatPitch = Mathf.Clamp(combatPitch + (invertY ? pitchDelta : -pitchDelta), -25f, 55f);
+    }
+
+    public void AddCameraImpulse(Vector3 impulse)
+    {
+        recoilImpulse += impulse;
+    }
+
+    public void TriggerMeleeShoulderAccent(Vector3 direction, bool strongFinisher = true)
+    {
+        Vector3 dir = direction.sqrMagnitude > 0.01f ? direction.normalized : transform.forward;
+        AddCameraImpulse(dir * (strongFinisher ? 0.24f : 0.12f) + Vector3.up * (strongFinisher ? 0.06f : 0.03f));
     }
 
     private static Vector3 GetFeetPosition(Transform target)
@@ -264,4 +358,59 @@ public class ActiveEntityCameraFocus : MonoBehaviour
 
         return target.position;
     }
+
+
+    public void StartCinematicOrbit(Transform center, float speed = 18f, float distance = 2.1f, float height = 1.35f)
+    {
+        isCinematicOrbit = true;
+        orbitCenter = center;
+        orbitSpeed = speed;
+        orbitDistance = distance;
+        orbitHeight = height;
+        currentOrbitAngle = transform.eulerAngles.y;
+    }
+
+    public void StopCinematicOrbit()
+    {
+        isCinematicOrbit = false;
+        orbitCenter = null;
+    }
+
+    private void UpdateCinematicOrbit(float dt)
+    {
+        Vector2 dragDelta = Vector2.zero;
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase == TouchPhase.Moved) dragDelta += touch.deltaPosition;
+        }
+#if UNITY_EDITOR || UNITY_STANDALONE
+        if (Input.touchCount == 0 && (Input.GetMouseButton(0) || Input.GetMouseButton(1)))
+        {
+            dragDelta += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f;
+        }
+#endif
+        combatYaw += dragDelta.x * 0.14f;
+        combatPitch = Mathf.Clamp(combatPitch - dragDelta.y * 0.12f, -15f, 40f);
+
+        currentOrbitAngle += orbitSpeed * dt;
+
+        Quaternion rot = Quaternion.Euler(14f + combatPitch, currentOrbitAngle + combatYaw, 0f);
+        Vector3 offset = rot * (Vector3.back * orbitDistance);
+        Vector3 targetPos = orbitCenter.position + Vector3.up * orbitHeight + offset;
+
+        transform.position = Vector3.SmoothDamp(transform.position, targetPos, ref orbitVelocity, 0.08f, 25f, dt);
+
+        Vector3 lookTarget = orbitCenter.position + Vector3.up * (orbitHeight * 0.85f);
+        transform.rotation = Quaternion.LookRotation(lookTarget - transform.position);
+    }
+
+public void SetCombatAim(bool active, Vector2 delta)
+{
+    if (active && !combatAim) { combatYaw = transform.eulerAngles.y; combatPitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x); }
+    combatAim = active;
+    if (!active) return;
+    combatYaw += delta.x * 0.12f;
+    combatPitch = Mathf.Clamp(combatPitch - delta.y * 0.12f, -25f, 55f);
+}
 }

@@ -29,6 +29,7 @@ namespace Mohit.MetaSystems
         // Hook this to your "Play" / "Continue" button
         public void OnPlayPressed()
         {
+            StealMan.Audio.EspionageAudio.PlayUIClick();
             if (SaveManager.Instance != null && SaveManager.Instance.IsGameCompleted)
             {
                 // After campaign completion, open level select for replay choices, never L11
@@ -44,6 +45,7 @@ namespace Mohit.MetaSystems
         // Hook this to your "Level Select" button
         public void OnLevelSelectPressed()
         {
+            StealMan.Audio.EspionageAudio.PlayUIClick();
             if (SceneFader.Instance != null)
                 SceneFader.Instance.LoadScene(levelSelectSceneName);
             else
@@ -53,6 +55,7 @@ namespace Mohit.MetaSystems
         // Hook this to your "Settings" button
         public void OnSettingsPressed()
         {
+            StealMan.Audio.EspionageAudio.PlayUIClick();
             if (settingsUI != null)
             {
                 settingsUI.Open();
@@ -66,6 +69,7 @@ namespace Mohit.MetaSystems
         // Hook this to your "Quit" button
         public void OnQuitPressed()
         {
+            StealMan.Audio.EspionageAudio.PlayUIClick();
             RunWithFade(QuitGame);
         }
 

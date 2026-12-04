@@ -193,17 +193,12 @@ public class ShadowMovementAdapter : MonoBehaviour, IShadowController
 
 
         if (animator == null)
-
-
-
         {
-
-
-
-            animator = GetComponentInChildren<Animator>();
-
-
-
+            animator = GetComponentInChildren<Animator>(true);
+        }
+        if (animator != null)
+        {
+            animator.applyRootMotion = false;
         }
 
 
@@ -632,34 +627,21 @@ public class ShadowMovementAdapter : MonoBehaviour, IShadowController
 
 
 
-        if (animator != null)
-
-
-
+        if (animator == null)
         {
+            animator = GetComponentInChildren<Animator>(true);
+        }
 
-
-
+        if (animator != null)
+        {
             animator.enabled = true;
-
-
-
+            animator.applyRootMotion = false;
             animator.SetBool("Isdetach", false);
-
-
-
             animator.SetBool("Grounded", true);
-
-
-
             animator.SetFloat("Speed", 0f);
-
-
-
             animator.SetFloat("MotionSpeed", 1f);
-
-
-
+            animator.SetFloat("MoveX", 0f);
+            animator.SetFloat("MoveY", 0f);
         }
 
 
@@ -1071,6 +1053,80 @@ public class ShadowMovementAdapter : MonoBehaviour, IShadowController
 
 
 
+
+    private float currentDampedSpeed = 0f;
+    private float dampedMoveX = 0f;
+    private float dampedMoveY = 0f;
+    [SerializeField] private float animSpeedDampTime = 0.10f;
+
+    private void Update()
+    {
+        if (!isActive) return;
+
+        if (animator == null)
+        {
+            animator = GetComponentInChildren<Animator>(true);
+            if (animator != null) animator.applyRootMotion = false;
+        }
+
+        if (animator != null)
+        {
+            Vector3 vel = (characterController != null && characterController.enabled) ? characterController.velocity : Vector3.zero;
+            vel.y = 0f;
+            float horizontalSpeed = vel.magnitude;
+
+            Vector3 localVel = transform.InverseTransformDirection(vel);
+            float targetMoveX = 0f;
+            float targetMoveY = 0f;
+            float refSpeed = Mathf.Max(0.1f, moveSpeed);
+
+            if (horizontalSpeed > 0.05f)
+            {
+                targetMoveX = Mathf.Clamp(localVel.x / refSpeed, -1f, 1f);
+                targetMoveY = Mathf.Clamp(localVel.z / refSpeed, -1f, 1f);
+            }
+
+            currentDampedSpeed = Mathf.MoveTowards(currentDampedSpeed, horizontalSpeed, Time.deltaTime * 14f);
+            dampedMoveX = Mathf.MoveTowards(dampedMoveX, targetMoveX, Time.deltaTime * 12f);
+            dampedMoveY = Mathf.MoveTowards(dampedMoveY, targetMoveY, Time.deltaTime * 12f);
+
+            bool isGrounded = characterController != null ? characterController.isGrounded : true;
+
+            animator.SetFloat("Speed", currentDampedSpeed, animSpeedDampTime, Time.deltaTime);
+            animator.SetFloat("MotionSpeed", 1.0f);
+            animator.SetFloat("MoveX", dampedMoveX, animSpeedDampTime, Time.deltaTime);
+            animator.SetFloat("MoveY", dampedMoveY, animSpeedDampTime, Time.deltaTime);
+            animator.SetBool("Grounded", isGrounded);
+            animator.SetBool("Jump", jumpRequested || (!isGrounded && verticalVelocity > 0.5f));
+            animator.SetBool("FreeFall", !isGrounded && verticalVelocity < -0.5f);
+            animator.SetBool("Isdetach", false);
+        }
+
+        if (jumpRequested && characterController != null && !characterController.isGrounded)
+        {
+            jumpRequested = false;
+        }
+    }
+
+    public void TriggerSteal()
+    {
+        if (animator == null)
+        {
+            animator = GetComponentInChildren<Animator>(true);
+        }
+
+        if (animator != null)
+        {
+            if (animator.HasState(0, Animator.StringToHash("Steal")))
+            {
+                animator.CrossFadeInFixedTime("Steal", 0.1f);
+            }
+            else
+            {
+                animator.CrossFadeInFixedTime("JumpStart", 0.1f);
+            }
+        }
+    }
 
     public void HandleMovement(Vector2 input)
 

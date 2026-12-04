@@ -55,6 +55,7 @@ public class PlayerShadowStateMachine : MonoBehaviour
         }
 
         ChangeState(PlayerShadowState.Detached);
+        StealMan.Core.MobileHaptics.TriggerHaptic();
         if (ShadowManager == null)
         {
             ShadowManager = FindAnyObjectByType<ShadowManager>(FindObjectsInactive.Include);
@@ -162,6 +163,7 @@ public class PlayerShadowStateMachine : MonoBehaviour
         }
 
         Debug.Log("Steal triggered");
+        StealMan.Core.MobileHaptics.TriggerHaptic();
         return true;
     }
 

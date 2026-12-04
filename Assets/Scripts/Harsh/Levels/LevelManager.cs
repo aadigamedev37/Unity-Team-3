@@ -127,37 +127,37 @@ public class LevelManager : MonoBehaviour
         }
     }
 
-    private void EnsureAllLevelsConfigured()
+private void EnsureAllLevelsConfigured()
+{
+    if (levels == null) levels = new List<LevelConfig>();
+    var canonical = new List<LevelConfig>();
+    for (int id = 1; id <= Mohit.MetaSystems.SaveManager.TotalLevels; id++)
     {
-        if (levels == null) levels = new List<LevelConfig>();
-
+        string scene = StealMan.Core.GameManager.GetSceneNameForLevel(id);
+        LevelConfig selected = levels.Find(c => c != null && c.LevelId == id && c.SceneName == scene);
 #if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("t:LevelConfig");
-        foreach (string guid in guids)
+        if (selected == null)
         {
-            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            LevelConfig cfg = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelConfig>(path);
-            if (cfg != null && !levels.Contains(cfg))
+            foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:LevelConfig"))
             {
-                levels.Add(cfg);
+                var c = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelConfig>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (c != null && c.LevelId == id && c.SceneName == scene) { selected = c; break; }
             }
         }
 #endif
-
-        for (int i = 1; i <= Mohit.MetaSystems.SaveManager.TotalLevels; i++)
+        if (selected == null)
         {
-            if (GetLevelById(i) == null)
-            {
-                LevelConfig runtimeConfig = ScriptableObject.CreateInstance<LevelConfig>();
-                string sceneName = StealMan.Core.GameManager.GetSceneNameForLevel(i);
-                runtimeConfig.name = $"RuntimeLevel_{i:02d}";
-                typeof(LevelConfig).GetField("levelId", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(runtimeConfig, i);
-                typeof(LevelConfig).GetField("displayName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(runtimeConfig, Mohit.MetaSystems.LevelNames.Get(i));
-                typeof(LevelConfig).GetField("sceneName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(runtimeConfig, sceneName);
-                levels.Add(runtimeConfig);
-            }
+            selected = ScriptableObject.CreateInstance<LevelConfig>();
+            selected.name = $"RuntimeLevel_{id:00}";
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(LevelConfig).GetField("levelId", flags)?.SetValue(selected, id);
+            typeof(LevelConfig).GetField("displayName", flags)?.SetValue(selected, Mohit.MetaSystems.LevelNames.Get(id));
+            typeof(LevelConfig).GetField("sceneName", flags)?.SetValue(selected, scene);
         }
+        canonical.Add(selected);
     }
+    levels = canonical;
+}
 
     /// <summary>
     /// Finds a LevelConfig using its unique level ID.

@@ -96,10 +96,6 @@ namespace StealMan.UI
             if (completionPanel != null) completionPanel.SetActive(false);
             if (failurePanel != null) failurePanel.SetActive(false);
             if (trapBannerPanel != null) trapBannerPanel.SetActive(false);
-
-            // Ensure M1 debug HUD is strictly disabled in production
-            var m1 = transform.Find("M1_HUD");
-            if (m1 != null) m1.gameObject.SetActive(false);
         }
 
         private void Start()
@@ -110,8 +106,6 @@ namespace StealMan.UI
         private void OnEnable()
         {
             SubscribeToGameManager();
-            GameEvents.OnLevelComplete -= HandleLevelCompleted;
-            GameEvents.OnLevelComplete += HandleLevelCompleted;
 
             if (stateMachine != null)
             {
@@ -125,7 +119,6 @@ namespace StealMan.UI
         private void OnDisable()
         {
             UnsubscribeFromGameManager();
-            GameEvents.OnLevelComplete -= HandleLevelCompleted;
 
             if (stateMachine != null)
             {
@@ -180,26 +173,10 @@ namespace StealMan.UI
 
         public void UpdateLevelDisplay()
         {
-            int lvlId = 1;
-            if (GameManager.Instance != null && GameManager.Instance.CurrentLevelId > 0)
-            {
-                lvlId = GameManager.Instance.CurrentLevelId;
-            }
-            else if (LevelManager.Instance != null && LevelManager.Instance.CurrentLevel != null)
-            {
-                lvlId = LevelManager.Instance.CurrentLevel.LevelId;
-            }
-            else
-            {
-                var match = System.Text.RegularExpressions.Regex.Match(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, @"L(\d+)");
-                if (match.Success && int.TryParse(match.Groups[1].Value, out int parsed))
-                {
-                    lvlId = parsed;
-                }
-            }
-
+            int lvlId = GameManager.Instance != null ? GameManager.Instance.CurrentLevelId : 1;
             string displayName = $"LEVEL {lvlId:D2}";
-            if (LevelManager.Instance != null && LevelManager.Instance.CurrentLevel != null && !string.IsNullOrEmpty(LevelManager.Instance.CurrentLevel.DisplayName))
+
+            if (LevelManager.Instance != null && LevelManager.Instance.CurrentLevel != null)
             {
                 displayName = LevelManager.Instance.CurrentLevel.DisplayName.ToUpper();
             }
@@ -211,26 +188,8 @@ namespace StealMan.UI
 
             if (objectiveText != null)
             {
-                objectiveText.text = $"<b>Objective:</b> {GetLevelObjective(lvlId)}";
+                objectiveText.text = $"<b>Objective:</b> {defaultObjective}";
             }
-        }
-
-        private string GetLevelObjective(int levelId)
-        {
-            return levelId switch
-            {
-                1 => "Navigate through the corridor to reach the exit portal",
-                2 => "Detach Shadow, practice Recall, and reach the exit",
-                3 => "Steal the Door with Shadow & Reach the Exit",
-                4 => "Steal the Door, Lower the Drawbridge & Reach the Exit",
-                5 => "Dodge the Sweeping Hazard, Steal the Door & Reach the Exit",
-                6 => "Bypass Dual Security Doors & Reach the Exit",
-                7 => "Traverse the Raised Gap, Lower the Drawbridge & Reach the Exit",
-                8 => "Time the Pulsing Hazards, Clear the Gate & Reach the Exit",
-                9 => "Navigate the Split Routes, Lower the Bridge & Reach the Exit",
-                10 => "Coordinate Shadow and Player, Breach the Final Vault & Escape",
-                _ => defaultObjective
-            };
         }
 
         private void HandlePauseStateChanged(bool paused)

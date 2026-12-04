@@ -11,10 +11,15 @@ namespace Mohit.MetaSystems
         {
             GetComponent<Button>().onClick.AddListener(() =>
             {
-                if (PauseMenuManager.Instance != null)
-                    PauseMenuManager.Instance.TogglePause();
+                var pm = PauseMenuManager.Instance ?? FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
+                if (pm != null)
+                {
+                    pm.TogglePause();
+                }
                 else if (StealMan.Core.GameManager.Instance != null)
+                {
                     StealMan.Core.GameManager.Instance.TogglePause();
+                }
             });
         }
     }

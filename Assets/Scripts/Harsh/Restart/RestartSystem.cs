@@ -24,19 +24,7 @@ public class RestartSystem : MonoBehaviour
             return false;
 
         isRestarting = true;
-
-        // Invalidate any in-flight transitions on the persistent fader runner
-        var runner = FindAnyObjectByType<CinematicTransitionRunner>();
-        if (runner != null)
-        {
-            runner.CancelTransition();
-        }
-
-        // Reset singleton session states
-        if (StealMan.Core.GameManager.Instance != null)
-        {
-            StealMan.Core.GameManager.Instance.ResetSessionState();
-        }
+        Time.timeScale = 1f;
 
         if (levelManager == null)
         {
@@ -45,7 +33,12 @@ public class RestartSystem : MonoBehaviour
 
         if (levelManager != null && levelManager.CurrentLevel != null)
         {
-            return levelManager.LoadLevel(levelManager.CurrentLevel.LevelId);
+            bool success = levelManager.LoadLevel(levelManager.CurrentLevel.LevelId);
+            if (!success)
+            {
+                isRestarting = false;
+            }
+            return success;
         }
 
         // Fallback for standalone/integration scenes without full LevelConfig

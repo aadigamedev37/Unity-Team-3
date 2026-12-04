@@ -1,24 +1,26 @@
-using UnityEngine;
-
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Monitors physical player passage through a StealableDoor doorway threshold.
-/// Distinguishes full forward passage from backing out, rejects shadow passage,
-/// and aggregates multiple colliders so restoration only occurs when the player body fully clears.
+/// Validates physical player passage through a stolen door and restores the door
+/// to solid once the player body has fully cleared the doorway threshold.
+/// Enforces:
+/// 1. Only physical player root (shadows strictly ignored).
+/// 2. Door must have been stolen during this attempt.
+/// 3. Overlapping body colliders are tracked; only triggers when all colliders exit.
+/// 4. Entry and exit must be on opposite sides of the doorway plane (backing out does not count).
 /// </summary>
 public class RestoreTrigger : MonoBehaviour
 {
     [SerializeField]
     private StealableBase stealableObject;
 
-    [field: SerializeField]
     public bool HasBeenPassed { get; private set; } = false;
 
-    private readonly HashSet<Collider> activePlayerColliders = new HashSet<Collider>();
-    private Vector3 entryPlayerPos;
-    private bool hasRecordedEntry = false;
+    private readonly HashSet<Collider> overlappingBodyColliders = new HashSet<Collider>();
+    private float firstEntryOffset = 0f;
+    private float firstEntrySign = 0f;
+    private bool hasEntryRecorded = false;
 
     private void Awake()
     {
@@ -29,17 +31,49 @@ public class RestoreTrigger : MonoBehaviour
 
         if (stealableObject == null)
         {
-            Debug.LogError(
-                "RestoreTrigger: Stealable object is not assigned!",
-                gameObject
-            );
+            Debug.LogWarning("RestoreTrigger: Stealable object is not assigned!", gameObject);
         }
+    }
+
+    private void OnEnable()
+    {
+        ResetState();
     }
 
     private void OnDisable()
     {
-        activePlayerColliders.Clear();
-        hasRecordedEntry = false;
+        ResetState();
+    }
+
+    public void ResetState()
+    {
+        HasBeenPassed = false;
+        overlappingBodyColliders.Clear();
+        firstEntryOffset = 0f;
+        firstEntrySign = 0f;
+        hasEntryRecorded = false;
+    }
+
+    private Vector3 GetDoorwayNormal(out Vector3 planeCenter)
+    {
+        var triggerCol = GetComponent<Collider>();
+        if (triggerCol != null && triggerCol.bounds.size.sqrMagnitude > 0.01f)
+        {
+            planeCenter = triggerCol.bounds.center;
+        }
+        else
+        {
+            planeCenter = transform.position;
+        }
+
+        Vector3 forward = transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude > 0.001f)
+        {
+            return forward.normalized;
+        }
+
+        return Vector3.forward;
     }
 
     private void OnTriggerEnter(Collider other)
@@ -47,14 +81,17 @@ public class RestoreTrigger : MonoBehaviour
         if (!IsPlayer(other))
             return;
 
-        if (activePlayerColliders.Count == 0 || !hasRecordedEntry)
+        if (overlappingBodyColliders.Count == 0 || !hasEntryRecorded)
         {
-            entryPlayerPos = GetPlayerRootPosition(other);
-            hasRecordedEntry = true;
-            Debug.Log($"[RestoreTrigger] Player entered threshold at {entryPlayerPos}. Active colliders: {activePlayerColliders.Count + 1}");
+            Vector3 playerPos = GetPlayerBodyPosition(other);
+            Vector3 normal = GetDoorwayNormal(out Vector3 planeCenter);
+            firstEntryOffset = Vector3.Dot(normal, playerPos - planeCenter);
+            firstEntrySign = Mathf.Sign(firstEntryOffset);
+            hasEntryRecorded = true;
+            Debug.Log($"[RestoreTrigger] Player entered doorway. Entry offset: {firstEntryOffset:F2}, Sign: {firstEntrySign}");
         }
 
-        activePlayerColliders.Add(other);
+        overlappingBodyColliders.Add(other);
     }
 
     private void OnTriggerExit(Collider other)
@@ -62,72 +99,58 @@ public class RestoreTrigger : MonoBehaviour
         if (!IsPlayer(other))
             return;
 
-        activePlayerColliders.Remove(other);
+        overlappingBodyColliders.Remove(other);
 
-        // Only evaluate passage when ALL child colliders of the player body have fully cleared the trigger volume
-        if (activePlayerColliders.Count > 0)
+        // Only evaluate passage when ALL overlapping colliders of the player body have cleared the trigger
+        if (overlappingBodyColliders.Count == 0 && hasEntryRecorded)
         {
-            return;
-        }
+            Vector3 playerPos = GetPlayerBodyPosition(other);
+            Vector3 normal = GetDoorwayNormal(out Vector3 planeCenter);
+            float exitOffset = Vector3.Dot(normal, playerPos - planeCenter);
+            float exitSign = Mathf.Sign(exitOffset);
 
-        if (!hasRecordedEntry || stealableObject == null)
-        {
-            hasRecordedEntry = false;
-            return;
-        }
+            bool doorWasStolen = stealableObject != null && stealableObject.HasBeenStolen;
+            bool crossedPlane = (firstEntrySign != exitSign) && (Mathf.Abs(firstEntryOffset) > 0.15f || Mathf.Abs(exitOffset) > 0.15f);
 
-        Vector3 exitPlayerPos = GetPlayerRootPosition(other);
-        hasRecordedEntry = false;
+            Debug.Log($"[RestoreTrigger] All player colliders exited. EntrySign: {firstEntrySign}, ExitOffset: {exitOffset:F2}, ExitSign: {exitSign}, Crossed: {crossedPlane}, Stolen: {doorWasStolen}");
 
-        // Evaluate doorway crossing plane
-        Vector3 doorPos = stealableObject.transform.position;
-        Vector3 doorNormal = stealableObject.transform.forward;
+            if (doorWasStolen && crossedPlane)
+            {
+                HasBeenPassed = true;
+                stealableObject.Restore();
+                Debug.Log("[RestoreTrigger] Legitimate passage confirmed! Door restored to Solid.");
+            }
+            else
+            {
+                Debug.Log("[RestoreTrigger] Passage NOT validated (backed out on entry side or door wasn't stolen).");
+            }
 
-        float entryDot = Vector3.Dot(entryPlayerPos - doorPos, doorNormal);
-        float exitDot = Vector3.Dot(exitPlayerPos - doorPos, doorNormal);
-        float passageDistance = Vector3.Distance(entryPlayerPos, exitPlayerPos);
-
-        // Full forward passage requires entering on one side and exiting on the opposite side across the threshold plane
-        bool isOppositeSides = (entryDot * exitDot < -0.01f);
-        bool hasSufficientTravel = passageDistance > 0.4f;
-
-        if (isOppositeSides && hasSufficientTravel)
-        {
-            HasBeenPassed = true;
-            Debug.Log($"[RestoreTrigger] Verified full forward passage through '{stealableObject.name}' (EntryDot: {entryDot:F2}, ExitDot: {exitDot:F2}, Dist: {passageDistance:F2}m). Restoring door.");
-            stealableObject.Restore();
-        }
-        else
-        {
-            Debug.Log($"[RestoreTrigger] Player backed out without crossing doorway threshold (EntryDot: {entryDot:F2}, ExitDot: {exitDot:F2}, Dist: {passageDistance:F2}m). Door remains in current state.");
+            hasEntryRecorded = false;
         }
     }
 
-    private Vector3 GetPlayerRootPosition(Collider other)
+    private Vector3 GetPlayerBodyPosition(Collider col)
     {
-        var playerCtrl = other.GetComponentInParent<PlayerController>();
-        if (playerCtrl != null) return playerCtrl.transform.position;
-
-        var tpCtrl = other.GetComponentInParent<StarterAssets.ThirdPersonController>();
-        if (tpCtrl != null) return tpCtrl.transform.position;
-
-        return other.transform.root.position;
+        var cc = col.GetComponentInParent<CharacterController>();
+        if (cc != null) return cc.bounds.center;
+        return col.bounds.center;
     }
 
     private bool IsPlayer(Collider other)
     {
-        // Explicitly reject Shadow entity and non-body controllers
-        if (other.name.ToLower().Contains("shadow") || 
-            other.GetComponentInParent<IShadowController>() != null ||
-            other.transform.root.name.ToLower().Contains("shadow"))
-        {
+        if (other == null) return false;
+
+        // Strictly reject Shadow entity
+        if (other.name.ToLower().Contains("shadow") || other.GetComponentInParent<IShadowController>() != null)
             return false;
-        }
+
+        var sm = FindAnyObjectByType<ShadowManager>(FindObjectsInactive.Include);
+        if (sm != null && sm.shadow != null && (other.transform == sm.shadow.transform || other.transform.IsChildOf(sm.shadow.transform)))
+            return false;
 
         return other.CompareTag("Player") ||
                other.GetComponentInParent<PlayerController>() != null ||
                other.GetComponentInParent<StarterAssets.ThirdPersonController>() != null ||
-               other.name.ToLower().Contains("player") ||
-               other.transform.root.name.ToLower().Contains("player");
+               other.name.ToLower().Contains("player");
     }
 }

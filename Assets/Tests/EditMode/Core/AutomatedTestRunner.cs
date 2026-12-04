@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using System.Reflection;
 using NUnit.Framework;
@@ -181,3 +182,4 @@ public static class AutomatedTestRunner
     }
 #endif
 }
+#endif

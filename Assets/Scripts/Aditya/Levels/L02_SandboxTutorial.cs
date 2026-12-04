@@ -27,6 +27,7 @@ public class L02_SandboxTutorial : MonoBehaviour
 
     private float shadowMoveTimer = 0f;
     private bool tutorialCompleted = false;
+    private bool breachPaBroadcasted = false;
 
     private void Awake()
     {
@@ -162,6 +163,15 @@ public class L02_SandboxTutorial : MonoBehaviour
                 {
                     shadowMoveTimer = 0f;
                     SetStep(Step.ShadowActive);
+                }
+                if (!breachPaBroadcasted)
+                {
+                    breachPaBroadcasted = true;
+                    StealMan.UI.EspionageHandlerHUD.TriggerVoiceComms(
+                        "BLACK-SITE PA // DIRECTOR VANCE",
+                        "Sub-Level 02 containment anomaly! Bio-signature split detected—seal upper access shafts!",
+                        null,
+                        2.8f);
                 }
                 break;
 

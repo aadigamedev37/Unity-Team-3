@@ -5,11 +5,36 @@ using UnityEngine;
 
 namespace Mohit.MetaSystems
 {
+    public enum OperativeTechnique
+    {
+        TriggerFinger = 0,      // 3 Challenges: +1 Point-Shoot mark (4 max), -25% Focus cost
+        SpectralEndurance = 1,  // 6 Challenges: 32m Shadow leash
+        SilentSpecialist = 2,   // 10 Challenges: +15 bonus Focus on silent CQC & +10 on signal intercept
+        BlackSiteArsenal = 3    // 15 Challenges: 18-rd extended carbine mag + 1.05s fast reload
+    }
+
+    [Serializable]
+    public class LevelRecord
+    {
+        public int levelId;
+        public int bestScore;
+        public float bestTimeSec;
+        public string bestRating;
+        public int stars;
+        public int challengeMask; // Bitmask 0..3: SilentAssassin, GhostOperative, ShadowCollector, IntelOrInterrupt
+        public bool intelFound;
+    }
+
     [Serializable]
     public class SaveData
     {
         public List<int> unlockedLevels = new List<int> {1}; // Level 1 always unlocked
         public List<int> completedLevels = new List<int>();
+        public List<LevelRecord> levelRecords = new List<LevelRecord>();
+        public List<string> collectedIntelIds = new List<string>();
+        public int totalShadowSteals = 0;
+        public int totalHeadshots = 0;
+        public int totalCqcTakedowns = 0;
     }
 
     public class SaveManager : MonoBehaviour
@@ -136,6 +161,9 @@ namespace Mohit.MetaSystems
             for (int i = 1; i <= highest; i++)
                 _data.unlockedLevels.Add(i);
 
+            if (_data.levelRecords == null) _data.levelRecords = new List<LevelRecord>();
+            if (_data.collectedIntelIds == null) _data.collectedIntelIds = new List<string>();
+
                 Debug.Log($"SaveManager: validated. Unlocked = [{string.Join(",", _data.unlockedLevels)}], Completed = [{string.Join(",", _data.completedLevels)}]");
         }
 
@@ -231,6 +259,108 @@ namespace Mohit.MetaSystems
         {
             _data = new SaveData();
             SaveToDisk();
+        }
+
+        public LevelRecord GetLevelRecord(int levelId)
+        {
+            EnsureDataLoaded();
+            if (_data.levelRecords == null) return null;
+            for (int i = 0; i < _data.levelRecords.Count; i++)
+                if (_data.levelRecords[i] != null && _data.levelRecords[i].levelId == levelId)
+                    return _data.levelRecords[i];
+            return null;
+        }
+
+        public void RecordLevelResult(int levelId, int finalScore, float timeSec, string rating, int stars, int challengeMask, int steals, int headshots, int cqcTakedowns, bool intelFound)
+        {
+            EnsureDataLoaded();
+            if (levelId < 1 || levelId > TotalLevels) return;
+            if (_data.levelRecords == null) _data.levelRecords = new List<LevelRecord>();
+
+            var rec = GetLevelRecord(levelId);
+            if (rec == null)
+            {
+                rec = new LevelRecord
+                {
+                    levelId = levelId,
+                    bestScore = finalScore,
+                    bestTimeSec = timeSec,
+                    bestRating = rating,
+                    stars = Mathf.Clamp(stars, 0, 3),
+                    challengeMask = challengeMask,
+                    intelFound = intelFound
+                };
+                _data.levelRecords.Add(rec);
+            }
+            else
+            {
+                if (finalScore > rec.bestScore) rec.bestScore = finalScore;
+                if (rec.bestTimeSec <= 0f || (timeSec > 0f && timeSec < rec.bestTimeSec)) rec.bestTimeSec = timeSec;
+                if (stars >= rec.stars)
+                {
+                    rec.stars = Mathf.Clamp(stars, 0, 3);
+                    if (!string.IsNullOrEmpty(rating)) rec.bestRating = rating;
+                }
+                rec.challengeMask |= challengeMask;
+                if (intelFound) rec.intelFound = true;
+            }
+
+            _data.totalShadowSteals += Mathf.Max(0, steals);
+            _data.totalHeadshots += Mathf.Max(0, headshots);
+            _data.totalCqcTakedowns += Mathf.Max(0, cqcTakedowns);
+            SaveToDisk();
+        }
+
+        public void RecordIntelCollected(string intelId)
+        {
+            if (string.IsNullOrEmpty(intelId)) return;
+            EnsureDataLoaded();
+            if (_data.collectedIntelIds == null) _data.collectedIntelIds = new List<string>();
+            if (!_data.collectedIntelIds.Contains(intelId))
+            {
+                _data.collectedIntelIds.Add(intelId);
+                SaveToDisk();
+            }
+        }
+
+        public bool IsIntelCollected(string intelId)
+        {
+            if (string.IsNullOrEmpty(intelId)) return false;
+            EnsureDataLoaded();
+            return _data.collectedIntelIds != null && _data.collectedIntelIds.Contains(intelId);
+        }
+
+        public int GetTotalIntelCollected()
+        {
+            EnsureDataLoaded();
+            return _data.collectedIntelIds != null ? _data.collectedIntelIds.Count : 0;
+        }
+
+        public int GetTotalChallengesCompleted()
+        {
+            EnsureDataLoaded();
+            int total = 0;
+            if (_data.levelRecords == null) return 0;
+            for (int i = 0; i < _data.levelRecords.Count; i++)
+            {
+                int mask = _data.levelRecords[i] != null ? (_data.levelRecords[i].challengeMask & 0xF) : 0;
+                for (int b = 0; b < 4; b++)
+                    if ((mask & (1 << b)) != 0) total++;
+            }
+            return total;
+        }
+
+        public bool HasTechnique(OperativeTechnique tech)
+        {
+            int challenges = GetTotalChallengesCompleted();
+            switch (tech)
+            {
+                case OperativeTechnique.TriggerFinger: return challenges >= 3;
+                case OperativeTechnique.SpectralEndurance: return challenges >= 6;
+                case OperativeTechnique.SilentSpecialist: return challenges >= 10;
+                case OperativeTechnique.BlackSiteArsenal: return challenges >= 15;
+                default: return false;
+            }
         }
     }
 }
