@@ -24,6 +24,7 @@ public class RestartSystem : MonoBehaviour
             return false;
 
         isRestarting = true;
+        Time.timeScale = 1f;
 
         if (levelManager == null)
         {
@@ -32,7 +33,12 @@ public class RestartSystem : MonoBehaviour
 
         if (levelManager != null && levelManager.CurrentLevel != null)
         {
-            return levelManager.LoadLevel(levelManager.CurrentLevel.LevelId);
+            bool success = levelManager.LoadLevel(levelManager.CurrentLevel.LevelId);
+            if (!success)
+            {
+                isRestarting = false;
+            }
+            return success;
         }
 
         // Fallback for standalone/integration scenes without full LevelConfig

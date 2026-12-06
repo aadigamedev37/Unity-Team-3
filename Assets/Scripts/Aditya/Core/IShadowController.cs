@@ -8,4 +8,5 @@ public interface IShadowController
     void Reset();
     void HandleMovement(Vector2 input);
     void Jump() { }
+    void TriggerSteal() { }
 }

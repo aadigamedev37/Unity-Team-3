@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using NUnit.Framework;
 using UnityEngine;
 
@@ -76,3 +77,4 @@ public class TrapRecoveryValidationTests
         Assert.AreEqual(PlayerShadowState.Reuniting, stateMachine.CurrentState);
     }
 }
+#endif

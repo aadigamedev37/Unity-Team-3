@@ -208,7 +208,16 @@ namespace StealMan.UI
                 completionPanel.SetActive(true);
                 if (completionTitleText != null)
                 {
-                    completionTitleText.text = $"<b><color=#4CAF50>LEVEL {levelId:D2} COMPLETE!</color></b>";
+                    if (levelId >= SaveManager.TotalLevels)
+                    {
+                        completionTitleText.text = "<b><color=#4CAF50>CAMPAIGN COMPLETE — 10/10</color></b>";
+                        if (nextLevelButton != null) nextLevelButton.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        completionTitleText.text = $"<b><color=#4CAF50>LEVEL {levelId:D2} COMPLETE!</color></b>";
+                        if (nextLevelButton != null) nextLevelButton.gameObject.SetActive(true);
+                    }
                 }
             }
         }

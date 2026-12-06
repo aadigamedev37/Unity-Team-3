@@ -528,6 +528,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1632065771765274356}
   - component: {fileID: 896206733257359115}
+  - component: {fileID: 1327753367187104829}
   m_Layer: 0
   m_Name: PlayerVisual
   m_TagString: Untagged
@@ -574,6 +575,18 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1327753367187104829
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2158950681837035881}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 860c36ad3356cd64fa3958b1c8e16251, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Sanju.Player.PlayerAnimationEvents
 --- !u!1 &2218790995044888287
 GameObject:
   m_ObjectHideFlags: 0
@@ -5899,8 +5912,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   moveSpeed: 4
+  crouchSpeed: 2.1
+  sprintSpeed: 6.5
+  sprintFootstepMultiplier: 1.6
+  acceleration: 9
+  deceleration: 12
+  rotationSmoothTime: 0.12
   gravity: -20
   movementReference: {fileID: 0}
+  isCrouching: 0
+  standingHeight: 2
+  crouchingHeight: 1.2
+  standingCenter: {x: 0, y: 0, z: 0}
+  crouchingCenter: {x: 0, y: -0.4, z: 0}
+  crouchTransitionSpeed: 10
+  ceilingCheckRadius: 0.28
+  ceilingLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  crouchVisibilityMultiplier: 0.65
+  crouchFootstepRadiusMultiplier: 0.4
   jumpHeight: 1.2
   jumpTimeout: 0.15
 --- !u!114 &8936141231495923714
@@ -5915,6 +5946,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e3c619cb4a3a0f4c8fdb581cf8b9a5b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimationAdapter
+  speedDampTime: 0.1
 --- !u!114 &36136215347097520
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelConfig
   levelId: 7
   displayName: Level 07: Long Detour
-  sceneName: L07_Blockout
+  sceneName: L07_Integration

@@ -194,5 +194,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   moveSpeed: 4
+  crouchSpeed: 2.1
+  acceleration: 9
+  deceleration: 12
+  rotationSmoothTime: 0.12
   gravity: -20
   movementReference: {fileID: 0}
+  isCrouching: 0
+  standingHeight: 2
+  crouchingHeight: 1.2
+  standingCenter: {x: 0, y: 0, z: 0}
+  crouchingCenter: {x: 0, y: -0.4, z: 0}
+  crouchTransitionSpeed: 10
+  ceilingCheckRadius: 0.28
+  ceilingLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  crouchVisibilityMultiplier: 0.65
+  crouchFootstepRadiusMultiplier: 0.4
+  jumpHeight: 1.2
+  jumpTimeout: 0.15

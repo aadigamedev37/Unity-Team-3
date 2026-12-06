@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelConfig
   levelId: 10
   displayName: Level 10: The Gauntlet
-  sceneName: L10_Blockout
+  sceneName: L10_Integration

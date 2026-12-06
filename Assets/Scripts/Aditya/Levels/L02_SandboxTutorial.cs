@@ -27,6 +27,7 @@ public class L02_SandboxTutorial : MonoBehaviour
 
     private float shadowMoveTimer = 0f;
     private bool tutorialCompleted = false;
+    private bool breachPaBroadcasted = false;
 
     private void Awake()
     {
@@ -90,15 +91,15 @@ public class L02_SandboxTutorial : MonoBehaviour
     {
         ApplyLevelRestrictions();
 
-        // Lock exit until tutorial requirements are fulfilled
+        // L02 unforced sandbox: Exit is NOT locked per release specification
         if (exitTrigger != null)
         {
-            exitTrigger.IsLocked = true;
+            exitTrigger.IsLocked = false;
         }
 
         if (exitLight != null)
         {
-            exitLight.color = new Color(1f, 0.2f, 0.2f); // Red = Locked
+            exitLight.color = new Color(0.2f, 0.8f, 1f); // Cyan = Open
         }
 
         SetStep(Step.DetachPrompt);
@@ -162,6 +163,15 @@ public class L02_SandboxTutorial : MonoBehaviour
                 {
                     shadowMoveTimer = 0f;
                     SetStep(Step.ShadowActive);
+                }
+                if (!breachPaBroadcasted)
+                {
+                    breachPaBroadcasted = true;
+                    StealMan.UI.EspionageHandlerHUD.TriggerVoiceComms(
+                        "BLACK-SITE PA // DIRECTOR VANCE",
+                        "Sub-Level 02 containment anomaly! Bio-signature split detected—seal upper access shafts!",
+                        null,
+                        2.8f);
                 }
                 break;
 

@@ -65,26 +65,82 @@ public class ContextualActionButton : MonoBehaviour
     public InputAction CurrentAction { get; private set; } = InputAction.Detach;
     public bool IsStealTargetInRange => isStealTargetInRange;
 
+    private static Sprite LoadSprite(string name)
+    {
+#if UNITY_EDITOR
+        var s = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/UI/StealMan_HUD/{name}.png");
+        if (s != null) return s;
+#endif
+        return Resources.Load<Sprite>($"UI/StealMan_HUD/{name}");
+    }
+
     private void Awake()
     {
         initialScale = transform.localScale;
         button = GetComponent<Button>();
         button.onClick.AddListener(HandleButtonClick);
+        
+        if (detachIcon == null) detachIcon = LoadSprite("btn_detach");
+        if (recallIcon == null) recallIcon = LoadSprite("btn_detach");
+        if (stealIcon == null) stealIcon = LoadSprite("btn_steal");
+        if (recoverIcon == null) recoverIcon = LoadSprite("btn_detach");
+        showIconsOnly = true;
+
+        if (GetComponent<StealMan.UI.TactileButtonFeedback>() == null)
+        {
+            gameObject.AddComponent<StealMan.UI.TactileButtonFeedback>();
+        }
+
+        ResolveDependencies();
     }
 
     private void Start()
     {
+        ResolveDependencies();
+        ApplyErgonomicLayout();
         UpdateContextualState();
+    }
+
+    private void ApplyErgonomicLayout()
+    {
+        var rt = GetComponent<RectTransform>();
+        if (rt != null)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-270f, 165f);
+            rt.sizeDelta = new Vector2(96f, 96f);
+        }
+        var img = GetComponent<Image>();
+        if (img != null)
+        {
+            img.color = Color.white;
+            if (detachIcon != null) img.sprite = detachIcon;
+        }
+        var txt = GetComponentInChildren<TextMeshProUGUI>();
+        if (txt != null)
+        {
+            txt.gameObject.SetActive(false);
+        }
     }
 
     private void OnEnable()
     {
+        ResolveDependencies();
         if (stateMachine != null)
         {
+            stateMachine.OnStateChanged -= HandleStateChanged;
             stateMachine.OnStateChanged += HandleStateChanged;
         }
 
         UpdateContextualState();
+    }
+
+    private void ResolveDependencies()
+    {
+        if (stateMachine == null)
+            stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
+        if (inputSystem == null)
+            inputSystem = FindAnyObjectByType<InputSystem>(FindObjectsInactive.Include);
     }
 
     private void OnDisable()
@@ -142,6 +198,7 @@ public class ContextualActionButton : MonoBehaviour
         switch (state)
         {
             case PlayerShadowState.Attached:
+                // Enforce Shadow-Only Stealing: Attached human body only detaches shadow, never steals directly
                 CurrentAction = InputAction.Detach;
                 labelText = detachLabel;
                 interactable = true;
@@ -197,6 +254,15 @@ public class ContextualActionButton : MonoBehaviour
             buttonIcon.sprite = icon;
             buttonIcon.enabled = icon != null;
         }
+        else
+        {
+            var mainImg = GetComponent<Image>();
+            if (mainImg != null && icon != null)
+            {
+                mainImg.sprite = icon;
+                mainImg.color = Color.white;
+            }
+        }
 
         if (showIconsOnly && icon != null)
         {
@@ -232,6 +298,8 @@ public class ContextualActionButton : MonoBehaviour
         if (Time.frameCount == lastClickFrame)
             return;
         lastClickFrame = Time.frameCount;
+
+        ResolveDependencies();
 
         if (inputSystem != null)
         {

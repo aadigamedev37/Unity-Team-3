@@ -20,11 +20,17 @@ public class SweepingHazard : MonoBehaviour
 
     private Quaternion initialRotation;
     private float currentAngle;
+    private float elapsedTime;
 
     private void Awake()
     {
         initialRotation = transform.localRotation;
-        currentAngle = -sweepAngle;
+        ResetSweep();
+    }
+
+    private void OnEnable()
+    {
+        ResetSweep();
     }
 
     private void Update()
@@ -34,8 +40,9 @@ public class SweepingHazard : MonoBehaviour
             return;
         }
 
+        elapsedTime += Time.deltaTime;
         currentAngle = Mathf.PingPong(
-            Time.time * sweepSpeed,
+            elapsedTime * sweepSpeed,
             sweepAngle * 2f) - sweepAngle;
 
         transform.localRotation =
@@ -45,6 +52,7 @@ public class SweepingHazard : MonoBehaviour
 
     public void ResetSweep()
     {
+        elapsedTime = 0f;
         currentAngle = -sweepAngle;
         transform.localRotation = initialRotation;
     }

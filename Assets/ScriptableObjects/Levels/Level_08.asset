@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelConfig
   levelId: 8
   displayName: Level 08: Pulsing Corridor
-  sceneName: L08_Blockout
+  sceneName: L08_Integration

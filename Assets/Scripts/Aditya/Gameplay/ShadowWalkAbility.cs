@@ -115,6 +115,12 @@ public class ShadowWalkAbility : MonoBehaviour
         }
 
         AutoResolveReferences();
+
+        if (Mohit.MetaSystems.SaveManager.Instance != null &&
+            Mohit.MetaSystems.SaveManager.Instance.HasTechnique(Mohit.MetaSystems.OperativeTechnique.SpectralEndurance))
+        {
+            MaxLeashLength = Mathf.Max(MaxLeashLength, 32f);
+        }
     }
 
     private void OnDestroy()
@@ -272,8 +278,39 @@ public class ShadowWalkAbility : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Rapidly drains shadow stability/timer when entering hazards such as TrapLight.
+    /// Traps shadow if stability fully depletes.
+    /// </summary>
+    public void DrainStability(float amount)
+    {
+        if (currentState != AbilityState.Active) return;
+        currentTimer = Mathf.Max(0f, currentTimer - amount);
+        OnTimerUpdated?.Invoke(currentTimer, abilityDuration);
+
+        if (currentTimer <= 0f)
+        {
+            Debug.Log("[ShadowWalkAbility] Stability depleted in Trap Light! Shadow trapped.");
+            if (stateMachine != null) stateMachine.Trap();
+        }
+    }
+
     private void UpdateLeashDistance()
     {
+        if (playerAnchor == null || shadow == null || !shadow.gameObject.activeInHierarchy)
+        {
+            AutoResolveReferences();
+            if ((shadow == null || !shadow.gameObject.activeInHierarchy))
+            {
+                var sm = FindAnyObjectByType<ShadowManager>();
+                if (sm != null && sm.shadow != null) shadow = sm.shadow.transform;
+            }
+            if (shadow == null || !shadow.gameObject.activeInHierarchy)
+            {
+                var alt = GameObject.Find("AuthoritativeShadow") ?? GameObject.Find("Shadow");
+                if (alt != null && alt.activeInHierarchy) shadow = alt.transform;
+            }
+        }
         if (playerAnchor == null || shadow == null) return;
 
         Vector3 origin = soulOrigin != null ? soulOrigin.position : playerAnchor.position;

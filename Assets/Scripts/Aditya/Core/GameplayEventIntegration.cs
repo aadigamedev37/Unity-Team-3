@@ -20,27 +20,27 @@ public class GameplayEventIntegration : MonoBehaviour
     {
         if (stateMachine == null)
         {
-            stateMachine = FindAnyObjectByType<PlayerShadowStateMachine>();
+            stateMachine = GetComponent<PlayerShadowStateMachine>() ?? FindAnyObjectByType<PlayerShadowStateMachine>(FindObjectsInactive.Include);
         }
 
         if (restartSystem == null)
         {
-            restartSystem = FindAnyObjectByType<RestartSystem>();
+            restartSystem = GetComponent<RestartSystem>() ?? FindAnyObjectByType<RestartSystem>(FindObjectsInactive.Include);
         }
 
         if (recoverHandler == null)
         {
-            recoverHandler = FindAnyObjectByType<RecoverHandler>();
+            recoverHandler = GetComponent<RecoverHandler>() ?? FindAnyObjectByType<RecoverHandler>(FindObjectsInactive.Include);
         }
 
         if (dangerLights == null || dangerLights.Length == 0)
         {
-            dangerLights = FindObjectsByType<DangerLight>();
+            dangerLights = FindObjectsByType<DangerLight>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
 
         if (trapLights == null || trapLights.Length == 0)
         {
-            trapLights = FindObjectsByType<TrapLight>();
+            trapLights = FindObjectsByType<TrapLight>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
     }
 
